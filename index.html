@@ -96,7 +96,11 @@
   .bri2 #old, .bri2 #pip, .bri2 #zoomImg, .bri2 #galTrack img, .bri2 .phCard img { filter: brightness(1.45) contrast(0.7); }
   .briBtn { width: auto; display: inline-block; margin: 6px 0; padding: 6px 14px; font-size: 14px; border-radius: 18px; background: #fff; color: var(--indigo); border: 1.5px solid var(--indigo); }
   #view .briBtn { position: absolute; right: 12px; top: calc(64px + env(safe-area-inset-top)); margin: 0; background: rgba(0,0,0,.55); color: #fff; border-color: #fff; z-index: 3; }
-  #zoomLbl { position: absolute; display: none; right: 12px; top: calc(148px + env(safe-area-inset-top)); padding: 4px 12px; font-size: 14px; font-weight: 700; border-radius: 16px; background: rgba(0,0,0,.55); color: #fff; z-index: 3; pointer-events: none; }
+  /* 覗く画面の中で古写真を切り替える（その場所の写真が2枚以上ある時だけ出す） */
+  #phSw { position: absolute; display: none; align-items: center; gap: 6px; right: 12px; top: calc(148px + env(safe-area-inset-top)); padding: 3px 6px; border-radius: 20px; background: rgba(0,0,0,.55); border: 1.5px solid #fff; color: #fff; font-size: 14px; z-index: 3; }
+  #phSw button { width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 50%; background: rgba(255,255,255,.2); color: #fff; font-size: 22px; line-height: 30px; border: 0; }
+  #phSw span { min-width: 64px; text-align: center; font-weight: 700; }
+  #zoomLbl { position: absolute; display: none; right: 12px; top: calc(198px + env(safe-area-inset-top)); padding: 4px 12px; font-size: 14px; font-weight: 700; border-radius: 16px; background: rgba(0,0,0,.55); color: #fff; z-index: 3; pointer-events: none; }
   #ovlBtn { position: absolute; right: 12px; top: calc(106px + env(safe-area-inset-top)); width: auto; margin: 0; padding: 6px 14px; font-size: 14px; border-radius: 18px; background: rgba(0,0,0,.55); color: #fff; border: 1.5px solid #fff; z-index: 3; }
   #zoomBar .briBtn { margin: 0 0 0 10px; background: rgba(0,0,0,.55); color: #fff; border-color: #fff; }
   /* 画面の切り替え（BOSS 11/3「TOPページ…シンプルで使いやすいものに」） */
@@ -155,6 +159,8 @@
   /* 散歩を始める／記録（BOSS 11/3 4画面案） */
   #walkBar { display: flex; gap: 8px; margin: 4px 0 8px; }
   #walkBar #walkBtn { flex: 1; margin: 0; background: #C0392B; }
+  #walkBar #walkBtn { padding-left: 8px; padding-right: 8px; }
+  #walkBar #walkBtn > span { white-space: nowrap; font-size: 17px; }
   #walkBar #walkBtn small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; line-height: 1.35; opacity: .92; }
   #walkBar #walkBtn.on { background: #fff; color: #C0392B; border: 2px solid #C0392B; }
   #walkBar #logBtn { flex: 0 0 96px; margin: 0; background: #fff; color: var(--indigo); border: 2px solid var(--indigo); }
@@ -475,6 +481,7 @@
     <div id="aim"></div>
     <button class="briBtn" type="button"></button>
     <button id="ovlBtn" type="button"></button>
+    <div id="phSw"><button id="phPrev" type="button" aria-label="previous photo">‹</button><span id="phNum"></span><button id="phNext" type="button" aria-label="next photo">›</button></div>
     <div id="zoomLbl"></div>
     <p id="viewCredit"><span id="viewGone"></span><span id="viewCreditText"></span></p>
   </div>
@@ -7027,6 +7034,7 @@
     shotDist:    ["この写真は、{n}から約{m}の場所で撮られました", "This photo was taken about {m} from {n}."],
     lineHint:    ["白い線より小さく見えたら近づく・大きく見えたら下がる", "Smaller than the white line? Step closer. Bigger? Step back."],
     lookThis:    ["この写真で覗く（カメラ）", "Look with this photo (camera)"],
+    phSwLabel:   ["写真 {i}/{n}", "Photo {i}/{n}"],
     ovl0:        ["重ねる：なし", "Overlay: off"],
     ovl1:        ["重ねる：うすく", "Overlay: light"],
     ovl2:        ["重ねる：濃く", "Overlay: strong"],
@@ -7253,6 +7261,7 @@
     const p = list[photoIdx] || list[0];
     spot.photo = p;
     renderPicker(list);
+    renderPhSw();
     if ($("old").getAttribute("src") !== p.src) { $("old").src = p.src; $("pip").src = p.src; }
     $("old").alt = pick(p.title, p.titleEn);
     $("pip").alt = pick(p.title, p.titleEn);
@@ -7797,7 +7806,10 @@
   function renderWalk() {
     // 足あとの絵と、万歩計のような説明を添える（BOSS 11/27「歩く足のアイコンと万歩計みたいな説明入れたほうがよくない？」）
     const wb = $("walkBtn"); wb.innerHTML = "";
-    const wbT = document.createElement("span"); wbT.textContent = walkNow ? t("walkStop") : "👟 " + t("walkStart");
+    // 左へ歩いている靴の絵（BOSS 11/27「足跡じゃなくて靴がいい」「左方向に歩くイメージ」）。絵文字は向きを選べないので自前で描いた
+    const WALK_ICO = '<svg viewBox="0 0 86 40" width="41" height="19" aria-hidden="true" style="vertical-align:-3px;margin-right:5px"><g transform="translate(0,12)"><path d="M2.5,21.5 C2.5,17.5 5.5,15.6 10.5,14.8 L21,11 L26.5,4.8 C27.6,3.4 31.5,3 33.4,4.6 L35.6,9 C40.6,10 44.5,13 44.5,18 L44.5,21.5 Z" fill="#fff"/><rect x="1.5" y="21.5" width="44" height="4.2" rx="2.1" fill="#fff"/><path d="M19.5,12.6 l3.4,3 M23,10 l3.4,3 M26.2,7.2 l3.4,3" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" fill="none"/></g><g transform="translate(40,3) rotate(-18 24 24)"><path d="M2.5,21.5 C2.5,17.5 5.5,15.6 10.5,14.8 L21,11 L26.5,4.8 C27.6,3.4 31.5,3 33.4,4.6 L35.6,9 C40.6,10 44.5,13 44.5,18 L44.5,21.5 Z" fill="#fff"/><rect x="1.5" y="21.5" width="44" height="4.2" rx="2.1" fill="#fff"/><path d="M19.5,12.6 l3.4,3 M23,10 l3.4,3 M26.2,7.2 l3.4,3" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" fill="none"/></g><path d="M70,36 h10 M74,30 h9" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>';
+    const wbT = document.createElement("span");
+    if (walkNow) wbT.textContent = t("walkStop"); else { wbT.innerHTML = WALK_ICO; wbT.append(t("walkStart")); }
     const wbS = document.createElement("small"); wbS.textContent = walkNow ? t("walkStopSub") : t("walkStartSub");
     wb.append(wbT, wbS);
     $("walkBtn").classList.toggle("on", !!walkNow);
@@ -8085,6 +8097,15 @@
     drawFrame();
     applyZoom();
   }
+  // ===== 覗く画面で古写真を切り替える（BOSS 11/27「この右側の古写真。カメラモードでも選択できるようにして」）=====
+  function renderPhSw() {
+    const n = photosOf(spot).length;
+    $("phSw").style.display = n > 1 ? "flex" : "none";
+    $("phNum").textContent = t("phSwLabel", { i: photoIdx + 1, n });
+  }
+  const stepPhoto = (d) => { const n = photosOf(spot).length; if (n > 1) applySpot(spot, (photoIdx + d + n) % n); };
+  $("phPrev").addEventListener("click", () => stepPhoto(-1));
+  $("phNext").addEventListener("click", () => stepPhoto(1));
   // ===== カメラの拡大：指を広げると映像が大きくなる（1〜4倍）。保存する「今」の写真も同じ範囲で切り出す =====
   // BOSS 11/27「スマホでカメラを撮る時、アップしたりした時画面がフリーズしてしまう」「指を広げた」→ 拡大の機能として入れた
   var camZoom = 1, zPts = new Map(), z0 = null;

@@ -7797,7 +7797,7 @@
   function renderWalk() {
     // 足あとの絵と、万歩計のような説明を添える（BOSS 11/27「歩く足のアイコンと万歩計みたいな説明入れたほうがよくない？」）
     const wb = $("walkBtn"); wb.innerHTML = "";
-    const wbT = document.createElement("span"); wbT.textContent = walkNow ? t("walkStop") : "👣 " + t("walkStart");
+    const wbT = document.createElement("span"); wbT.textContent = walkNow ? t("walkStop") : "👟 " + t("walkStart");
     const wbS = document.createElement("small"); wbS.textContent = walkNow ? t("walkStopSub") : t("walkStartSub");
     wb.append(wbT, wbS);
     $("walkBtn").classList.toggle("on", !!walkNow);

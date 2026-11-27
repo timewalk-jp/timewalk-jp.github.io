@@ -7948,6 +7948,9 @@
   function renderAim() {
     const box = $("aim");
     $("frameBox").classList.remove("ok");
+    // 「重ねる：なし」の時は、合わせるための案内（向き・傾き・距離）も緑の枠も出さない（BOSS 11/27「重ねるモード無しの場合は向きや傾き出さなくていい」）
+    if (ovlNow().n === 0) { box.style.display = "none"; return; }
+    box.style.display = "";
     // 11/27：撮った距離と、線での前後の合わせ方を添える（BOSS「写真撮るときは距離とかどうなるの？」）
     const extra = [];
     if (spot.standAt && spot.target) { const dm = distanceM(spot.standAt, spot.target); if (dm >= 5) extra.push(t("shotDist", { n: pick(spot.name, spot.nameEn), m: fmt(dm) })); }

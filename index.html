@@ -262,6 +262,7 @@
     padding: 8px 10px; font-size: 13px; line-height: 1.5; z-index: 3;
   }
   #aim b.ok { color: #8FE3C9; }
+  #aim .aimEx { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.35); font-size: 12px; line-height: 1.45; }
   /* 11/27：枠の中に古写真をうすく重ねる（型の代わり）。向きと傾きが合ったら枠が緑になる */
   #ovl { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); opacity: .3; pointer-events: none; }
   #frameBox.ok { border: 5px solid #37D67A; }
@@ -6989,6 +6990,8 @@
     back:        ["← もどる", "← Back"],
     toTop:       ["⌂ トップへ", "⌂ Home"],
     guideTag:    ["現地の案内", "On site"],
+    shotDist:    ["この写真は、{n}から約{m}の場所で撮られました", "This photo was taken about {m} from {n}."],
+    lineHint:    ["白い線より小さく見えたら近づく・大きく見えたら下がる", "Smaller than the white line? Step closer. Bigger? Step back."],
     ovl0:        ["重ねる：なし", "Overlay: off"],
     ovl1:        ["重ねる：うすく", "Overlay: light"],
     ovl2:        ["重ねる：濃く", "Overlay: strong"],
@@ -7945,8 +7948,14 @@
   function renderAim() {
     const box = $("aim");
     $("frameBox").classList.remove("ok");
-    if (!spot.aim) { box.textContent = t("noAim"); return; }
-    if (heading === null && pitch === null) { box.textContent = t("noSensor"); return; }
+    // 11/27：撮った距離と、線での前後の合わせ方を添える（BOSS「写真撮るときは距離とかどうなるの？」）
+    const extra = [];
+    if (spot.standAt && spot.target) { const dm = distanceM(spot.standAt, spot.target); if (dm >= 5) extra.push(t("shotDist", { n: pick(spot.name, spot.nameEn), m: fmt(dm) })); }
+    if (ovlNow().n === 3) extra.push(t("lineHint"));
+    const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const tail = extra.length ? '<span class="aimEx">' + extra.map(esc).join("<br>") + "</span>" : "";
+    if (!spot.aim) { box.innerHTML = esc(t("noAim")) + tail; return; }
+    if (heading === null && pitch === null) { box.innerHTML = esc(t("noSensor")) + tail; return; }
     // 向きと傾きの両方が合ったら、枠を緑にする（景色が合ったという意味ではない）
     if (heading !== null && pitch !== null && Math.abs(angleDiff(spot.aim.heading, heading)) <= AIM_HEAD_OK && Math.abs(spot.aim.pitch - pitch) <= AIM_PITCH_OK) $("frameBox").classList.add("ok");
     const parts = [];
@@ -7958,7 +7967,7 @@
       const dp = spot.aim.pitch - pitch;
       parts.push(t("aimTilt") + (Math.abs(dp) <= AIM_PITCH_OK ? '<b class="ok">' + t("ok") + "</b>" : "<b>" + (dp > 0 ? t("up") : t("down")) + "</b>"));
     }
-    box.innerHTML = parts.join("<br>");
+    box.innerHTML = parts.join("<br>") + tail;
   }
 
   function startLocation() {
@@ -8127,7 +8136,7 @@
   $("rsz").addEventListener("pointerup", rEnd);
   $("rsz").addEventListener("pointercancel", rEnd);
   $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); applyOvl(); drawFrame(); });
-  $("ovlBtn").addEventListener("click", () => { const cur = ovlNow(); let nx = (cur.n + 1) % 4; if (nx === 3 && !cur.svg) nx = 0; window._ovl = nx; try { localStorage.setItem("tw-ovl", window._ovl); } catch (_) {} applyOvl(); });
+  $("ovlBtn").addEventListener("click", () => { const cur = ovlNow(); let nx = (cur.n + 1) % 4; if (nx === 3 && !cur.svg) nx = 0; window._ovl = nx; try { localStorage.setItem("tw-ovl", window._ovl); } catch (_) {} applyOvl(); renderAim(); });
   window.addEventListener("resize", () => { if (!$("view").classList.contains("hidden")) {
     placeSmall();
     if (!holdRot) frameMode = window.innerWidth > window.innerHeight ? "yoko" : "tate";   // 画面ごと回った時は枠も合わせる

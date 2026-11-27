@@ -7169,8 +7169,14 @@
     ja: ["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"],
     en: ["north","north-northeast","northeast","east-northeast","east","east-southeast","southeast","south-southeast","south","south-southwest","southwest","west-southwest","west","west-northwest","northwest","north-northwest"]
   };
+  // 最初の言語：①アドレスの ?lang=en / ?lang=ja ②前に選んだ言語 ③スマホの言語（日本語以外なら英語）の順で決める（11/28：外国のゲストが最初から英語で開けるように）
   let lang = "ja";
-  try { if (localStorage.getItem("tw-lang") === "en") lang = "en"; } catch (e) {}
+  try {
+    const q = new URLSearchParams(location.search).get("lang"), saved = localStorage.getItem("tw-lang");
+    if (q === "en" || q === "ja") lang = q;
+    else if (saved === "en" || saved === "ja") lang = saved;
+    else if (!/^ja/i.test(navigator.language || "ja")) lang = "en";
+  } catch (e) {}
   let stamps = {};
   try { stamps = JSON.parse(localStorage.getItem("tw-stamps") || "{}") || {}; } catch (e) { stamps = {}; }
   // 今日の散歩：日付ごとに位置の動きで測った距離（m）を持つ（スマホの中だけ）

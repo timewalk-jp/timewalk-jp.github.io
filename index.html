@@ -90,6 +90,7 @@
   .bri2 #old, .bri2 #pip, .bri2 #zoomImg, .bri2 #galTrack img, .bri2 .phCard img { filter: brightness(1.45) contrast(0.7); }
   .briBtn { width: auto; display: inline-block; margin: 6px 0; padding: 6px 14px; font-size: 14px; border-radius: 18px; background: #fff; color: var(--indigo); border: 1.5px solid var(--indigo); }
   #view .briBtn { position: absolute; right: 12px; top: calc(64px + env(safe-area-inset-top)); margin: 0; background: rgba(0,0,0,.55); color: #fff; border-color: #fff; z-index: 3; }
+  #ovlBtn { position: absolute; right: 12px; top: calc(106px + env(safe-area-inset-top)); width: auto; margin: 0; padding: 6px 14px; font-size: 14px; border-radius: 18px; background: rgba(0,0,0,.55); color: #fff; border: 1.5px solid #fff; z-index: 3; }
   #zoomBar .briBtn { margin: 0 0 0 10px; background: rgba(0,0,0,.55); color: #fff; border-color: #fff; }
   /* 画面の切り替え（BOSS 11/3「TOPページ…シンプルで使いやすいものに」） */
   .back { display: inline-block; width: auto; margin: 0 0 10px; padding: 8px 14px; font-size: 15px;
@@ -261,6 +262,11 @@
     padding: 8px 10px; font-size: 13px; line-height: 1.5; z-index: 3;
   }
   #aim b.ok { color: #8FE3C9; }
+  /* 11/27：枠の中に古写真をうすく重ねる（型の代わり）。向きと傾きが合ったら枠が緑になる */
+  #ovl { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); opacity: .3; pointer-events: none; }
+  #frameBox.ok { border: 5px solid #37D67A; }
+  .bri1 #ovl { filter: brightness(1.2) contrast(0.85); }
+  .bri2 #ovl { filter: brightness(1.45) contrast(0.7); }
   #shutter {
     position: absolute; left: 50%; transform: translateX(-50%);
     bottom: calc(40px + env(safe-area-inset-bottom));
@@ -445,13 +451,14 @@
 <div id="view" class="hidden">
   <video id="cam" playsinline muted autoplay></video>
   <img id="pip" alt="" crossorigin="anonymous">
-  <div id="frameBox"></div>
+  <div id="frameBox"><img id="ovl" alt=""></div>
   <div id="rsz" aria-label="resize">⤡</div>
   <button id="close" aria-label="close">×</button>
   <div id="hud">
     <p id="tip" data-t="viewTip"></p>
     <div id="aim"></div>
     <button class="briBtn" type="button"></button>
+    <button id="ovlBtn" type="button"></button>
     <p id="viewCredit"><span id="viewGone"></span><span id="viewCreditText"></span></p>
   </div>
   <button id="shutter" aria-label="shutter"></button>
@@ -6982,6 +6989,9 @@
     back:        ["← もどる", "← Back"],
     toTop:       ["⌂ トップへ", "⌂ Home"],
     guideTag:    ["現地の案内", "On site"],
+    ovl0:        ["重ねる：なし", "Overlay: off"],
+    ovl1:        ["重ねる：うすく", "Overlay: light"],
+    ovl2:        ["重ねる：濃く", "Overlay: strong"],
     bri0:        ["明るさ：元のまま", "Brightness: original"],
     bri1:        ["明るさ：明るく", "Brightness: brighter"],
     bri2:        ["明るさ：もっと明るく", "Brightness: brightest"],
@@ -7167,6 +7177,7 @@
     renderWalk();
     if (watchId !== null) showWake();
     if (typeof applyBri === "function") applyBri();   // 明るさボタンの文字も言語に合わせる
+    applyOvl();
   }
   $("langBtn").addEventListener("click", () => {
     lang = lang === "ja" ? "en" : "ja";
@@ -7863,7 +7874,13 @@
     const fr = frameRect();
     b.style.display = $("cam").className === "big" ? "block" : "none";
     Object.assign(b.style, { left: fr.x + "px", top: fr.y + "px", width: fr.w + "px", height: fr.h + "px" });
+    const o = $("ovl");   // 重ねる古写真：枠いっぱいに。横持ちの時は古写真も回す
+    Object.assign(o.style, { width: (holdRot ? fr.h : fr.w) + "px", height: (holdRot ? fr.w : fr.h) + "px", transform: "translate(-50%,-50%)" + (holdRot ? " rotate(" + holdRot + "deg)" : "") });
   }
+  // 重ねる濃さ：なし→うすく→濃く（スマホに覚える）。保存する1枚には重ねない
+  const OVL_OP = [0, 0.3, 0.55];
+  function ovlLevel() { if (typeof window._ovl === "number") return window._ovl; try { const v = localStorage.getItem("tw-ovl"); return v === null ? 1 : (Number(v) || 0); } catch (_) { return 1; } }
+  function applyOvl() { const n = ovlLevel(); $("ovl").style.opacity = OVL_OP[n]; $("ovlBtn").textContent = t("ovl" + n); }
 
 
   // ===== 向き（コンパス）と傾き =====
@@ -7899,8 +7916,11 @@
   // 覗く画面：古写真と同じ構図への合わせ方（向き・傾き）
   function renderAim() {
     const box = $("aim");
+    $("frameBox").classList.remove("ok");
     if (!spot.aim) { box.textContent = t("noAim"); return; }
     if (heading === null && pitch === null) { box.textContent = t("noSensor"); return; }
+    // 向きと傾きの両方が合ったら、枠を緑にする（景色が合ったという意味ではない）
+    if (heading !== null && pitch !== null && Math.abs(angleDiff(spot.aim.heading, heading)) <= AIM_HEAD_OK && Math.abs(spot.aim.pitch - pitch) <= AIM_PITCH_OK) $("frameBox").classList.add("ok");
     const parts = [];
     if (heading !== null) {
       const dh = angleDiff(spot.aim.heading, heading);
@@ -8078,7 +8098,8 @@
   const rEnd = () => { r0 = null; };
   $("rsz").addEventListener("pointerup", rEnd);
   $("rsz").addEventListener("pointercancel", rEnd);
-  $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); drawFrame(); });
+  $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); if ($("ovl").src !== $("pip").src) $("ovl").src = $("pip").src; drawFrame(); });
+  $("ovlBtn").addEventListener("click", () => { window._ovl = (ovlLevel() + 1) % 3; try { localStorage.setItem("tw-ovl", window._ovl); } catch (_) {} applyOvl(); });
   window.addEventListener("resize", () => { if (!$("view").classList.contains("hidden")) {
     placeSmall();
     if (!holdRot) frameMode = window.innerWidth > window.innerHeight ? "yoko" : "tate";   // 画面ごと回った時は枠も合わせる

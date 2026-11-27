@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TimeWalk 試作</title>
 <!--
-  TimeWalk 試作：先人が立った場所で、昔の景色を旅する。
+  TimeWalk 試作：過去と現在を、行き来する。
   旅の地図：古写真の場所が点で並び、選んだ場所の ①②③ に進む
   ① 立つ：古写真を撮った場所（先人が立った場所）まで、距離と方向で案内
   ② 覗く：画面いっぱいのカメラ＋古写真（まるごと・加工なし）で見比べる。向きと傾きの合わせ方も案内
@@ -47,6 +47,12 @@
   }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .05em; }
   header p { margin: 2px 0 0; font-size: 14px; opacity: .9; }
+  /* ロゴ（BOSS 11/27「ページ内にもロゴを入れる」）。時計と足あとのマーク＋太字のTIMEWALK。添え書きはロゴと同じ砂色 */
+  header h1 { display: flex; align-items: center; gap: 8px; line-height: 1; }
+  header .logoMark { width: 46px; height: 44px; flex: none; }
+  header .logoWord { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-weight: 800; font-size: 24px; letter-spacing: .06em; }
+  header p[data-t="tagline"] { color: #C9A27A; opacity: 1; margin-top: 6px; padding-left: 54px; letter-spacing: .04em; }
+  header > div { flex: 1; min-width: 0; }
   #langBtn {
     width: auto; margin: 0; padding: 6px 12px; font-size: 13px; font-weight: 700;
     background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.5); border-radius: 18px;
@@ -331,7 +337,7 @@
 <body>
 <header>
   <div>
-    <h1>TimeWalk</h1>
+    <h1 aria-label="TimeWalk"><svg class="logoMark" viewBox="80 80 440 420" aria-hidden="true"><path d="M389.2738936467117,149.77244466977373 A170,170 0 1 0 439.7477455336044,338.14342436536367" fill="none" stroke="#C9A27A" stroke-width="30" stroke-linecap="round"/> <polygon points="459.5849138464932,283.641252359781 479.21483560661255,352.5082703850417 400.2806554605963,323.7785783456856" fill="#C9A27A"/> <line x1="280" y1="280" x2="280" y2="175" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/> <line x1="280" y1="280" x2="210" y2="315" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/> <circle cx="280" cy="280" r="14" fill="#E2583E"/><g transform="translate(320,320) rotate(-25) scale(1)" fill="#E2583E"><ellipse cx="0" cy="0" rx="22" ry="34"/><ellipse cx="0" cy="50" rx="17" ry="18"/></g><g transform="translate(370,275) rotate(-25) scale(0.8)" fill="#E2583E"><ellipse cx="0" cy="0" rx="22" ry="34"/><ellipse cx="0" cy="50" rx="17" ry="18"/></g></svg><span class="logoWord">TIMEWALK</span></h1>
     <p data-t="tagline"></p>
   </div>
   <button id="langBtn" type="button">English</button>
@@ -6990,7 +6996,7 @@
 
   // ===== 日本語／英語 =====
   const T = {
-    tagline:     ["過去と現在の景色を旅する", "Travel through past and present views"],
+    tagline:     ["過去と現在を、行き来する。", "Move between past and present."],
     modePlan:    ["どこへ行こう？", "Where to go?"],
     back:        ["← もどる", "← Back"],
     toTop:       ["⌂ トップへ", "⌂ Home"],

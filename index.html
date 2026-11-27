@@ -96,6 +96,7 @@
   .bri2 #old, .bri2 #pip, .bri2 #zoomImg, .bri2 #galTrack img, .bri2 .phCard img { filter: brightness(1.45) contrast(0.7); }
   .briBtn { width: auto; display: inline-block; margin: 6px 0; padding: 6px 14px; font-size: 14px; border-radius: 18px; background: #fff; color: var(--indigo); border: 1.5px solid var(--indigo); }
   #view .briBtn { position: absolute; right: 12px; top: calc(64px + env(safe-area-inset-top)); margin: 0; background: rgba(0,0,0,.55); color: #fff; border-color: #fff; z-index: 3; }
+  #zoomLbl { position: absolute; display: none; right: 12px; top: calc(148px + env(safe-area-inset-top)); padding: 4px 12px; font-size: 14px; font-weight: 700; border-radius: 16px; background: rgba(0,0,0,.55); color: #fff; z-index: 3; pointer-events: none; }
   #ovlBtn { position: absolute; right: 12px; top: calc(106px + env(safe-area-inset-top)); width: auto; margin: 0; padding: 6px 14px; font-size: 14px; border-radius: 18px; background: rgba(0,0,0,.55); color: #fff; border: 1.5px solid #fff; z-index: 3; }
   #zoomBar .briBtn { margin: 0 0 0 10px; background: rgba(0,0,0,.55); color: #fff; border-color: #fff; }
   /* 画面の切り替え（BOSS 11/3「TOPページ…シンプルで使いやすいものに」） */
@@ -471,6 +472,7 @@
     <div id="aim"></div>
     <button class="briBtn" type="button"></button>
     <button id="ovlBtn" type="button"></button>
+    <div id="zoomLbl"></div>
     <p id="viewCredit"><span id="viewGone"></span><span id="viewCreditText"></span></p>
   </div>
   <button id="shutter" aria-label="shutter"></button>
@@ -7086,7 +7088,7 @@
     s3:          ["残す", "Keep"],
     s3Lead:      ["昔と今を、1枚に", "Then and now, in one picture"],
     s3Sub:       ["覗く画面の白い丸を押すと、昔と今を並べた1枚が残せます", "Tap the white button in the camera to save it"],
-    viewTip:     ["明るい枠の中が残ります。小さい写真は動かせます。押すと入れ替わります", "The bright frame is your photo. Tap the small picture to swap."],
+    viewTip:     ["明るい枠の中が残ります。指を広げると拡大。小さい写真は押すと入れ替わります", "The bright frame is your photo. Pinch to zoom. Tap the small picture to swap."],
     aimHead:     ["向き：", "Direction: "],
     aimTilt:     ["傾き：", "Tilt: "],
     ok:          ["ぴったり", "Good"],
@@ -8045,7 +8047,33 @@
     placeSmall();
     applyPipRot();
     drawFrame();
+    applyZoom();
   }
+  // ===== カメラの拡大：指を広げると映像が大きくなる（1〜4倍）。保存する「今」の写真も同じ範囲で切り出す =====
+  // BOSS 11/27「スマホでカメラを撮る時、アップしたりした時画面がフリーズしてしまう」「指を広げた」→ 拡大の機能として入れた
+  var camZoom = 1, zPts = new Map(), z0 = null;
+  function applyZoom() {
+    const c = $("cam"), on = c.className === "big" && camZoom > 1.01;
+    c.style.transform = on ? "scale(" + camZoom.toFixed(3) + ")" : "";
+    const l = $("zoomLbl"); l.textContent = "×" + camZoom.toFixed(1); l.style.display = on ? "block" : "none";
+  }
+  $("cam").addEventListener("pointerdown", (e) => {
+    if ($("cam").className !== "big") return;
+    zPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zPts.size === 2) { const p = [...zPts.values()]; z0 = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z: camZoom }; }
+  });
+  $("cam").addEventListener("pointermove", (e) => {
+    if (!zPts.has(e.pointerId)) return;
+    zPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zPts.size !== 2 || !z0) return;
+    const p = [...zPts.values()], d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    camZoom = Math.max(1, Math.min(4, z0.z * d / Math.max(1, z0.d)));
+    applyZoom();
+  });
+  const zEnd = (e) => { zPts.delete(e.pointerId); if (zPts.size < 2) z0 = null; };
+  $("cam").addEventListener("pointerup", zEnd);
+  $("cam").addEventListener("pointercancel", zEnd);
+  $("cam").addEventListener("pointerleave", zEnd);
   // ===== 小さい窓を動かす・大きさを変える =====
   // 1本指で動かす／2本指で広げる・縮める／右下の丸を引っぱって大きさを変える。古写真は縦横比を変えない（切らない・伸ばさない）
   const win = { x: null, y: null, w: null, h: null };
@@ -8156,6 +8184,7 @@
   let lastTouchEnd = 0;
   $("view").addEventListener("touchend", (e) => { const now = Date.now(); if (now - lastTouchEnd < 350 && e.target.tagName !== "BUTTON") e.preventDefault(); lastTouchEnd = now; }, { passive: false });
   $("close").addEventListener("click", () => {
+    camZoom = 1; zPts.clear(); z0 = null; applyZoom();
     $("view").classList.add("hidden");
     document.documentElement.style.overflow = ""; document.body.style.overflow = "";
     if (camStream) camStream.getTracks().forEach((tr) => tr.stop());
@@ -8185,7 +8214,7 @@
     // 今の写真：白い枠の中に見えていた範囲を切り出し、横持ちならまっすぐに起こす
     const fr = frameRect(), SW = window.innerWidth, SH = window.innerHeight;
     const vw = cam.videoWidth, vh = cam.videoHeight;
-    const sc = Math.max(SW / vw, SH / vh), ox = (SW - vw * sc) / 2, oy = (SH - vh * sc) / 2;
+    const sc = Math.max(SW / vw, SH / vh) * camZoom, ox = (SW - vw * sc) / 2, oy = (SH - vh * sc) / 2;   // 拡大している時は、見えている範囲だけを切り出す
     let sx = (fr.x - ox) / sc, sy = (fr.y - oy) / sc, sw = fr.w / sc, sh = fr.h / sc;
     sx = Math.max(0, sx); sy = Math.max(0, sy); sw = Math.min(sw, vw - sx); sh = Math.min(sh, vh - sy);
     const u = document.createElement("canvas");

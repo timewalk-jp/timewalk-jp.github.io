@@ -378,6 +378,7 @@
   <p id="logSum" class="note"></p>
   <div id="logList"></div>
   <p class="note" data-t="logPrivacy"></p>
+  <button id="logReset" class="secondary" type="button" data-t="logReset"></button>
   </section>
 
   <!-- 画面2：どこへ行こう？（場所の一覧） -->
@@ -7072,6 +7073,9 @@
     walkStopSub: ["ここまでの散歩を記録に残します", "Saves this walk to your log"],
     logBtn:      ["記録", "Log"],
     logTitle:    ["散歩の記録", "Walk log"],
+    logReset:    ["記録をリセットする", "Reset my log"],
+    logResetAsk: ["散歩の記録とスタンプを、このスマホからすべて消します。元には戻せません。よろしいですか？", "This deletes all walks and stamps from this phone. It cannot be undone. Continue?"],
+    logResetDone:["記録をリセットしました", "Your log has been reset"],
     walkNowLine: ["散歩中　{min}分・{km}・約 {st} 歩・スタンプ {c}", "Walking {min} min · {km} · ~{st} steps · {c} stamps"],
     logSum:      ["散歩 {n} 回・合計 {km}・約 {st} 歩・スタンプ {s} か所", "{n} walks · {km} · ~{st} steps · {s} stamps"],
     logLine:     ["{t1}〜{t2}（{min}分）・{km}・約 {st} 歩", "{t1}–{t2} ({min} min) · {km} · ~{st} steps"],
@@ -7803,6 +7807,16 @@
     for (let i = 1; i < got.length; i++) line += distanceM(dest(got[i - 1].s), dest(got[i].s));
     return Math.max(w.m || 0, line);
   }
+  // 記録のリセット：散歩の記録・散歩中の記録・スタンプを、このスマホから消す（BOSS 11/28「記録画面についてリセットする機能とかいらない？？」）
+  $("logReset").addEventListener("click", () => {
+    if (!window.confirm(t("logResetAsk"))) return;
+    walkNow = null; walks = []; stamps = {};
+    try { localStorage.removeItem("tw-walknow"); localStorage.removeItem("tw-walks"); localStorage.removeItem("tw-stamps"); } catch (e) {}
+    renderWalk();
+    if (typeof buildMarkers === "function") buildMarkers();
+    if (typeof renderList === "function") renderList();
+    $("logSum").textContent = t("logResetDone");
+  });
   function renderWalk() {
     // 足あとの絵と、万歩計のような説明を添える（BOSS 11/27「歩く足のアイコンと万歩計みたいな説明入れたほうがよくない？」）
     const wb = $("walkBtn"); wb.innerHTML = "";

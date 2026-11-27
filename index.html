@@ -273,6 +273,7 @@
     padding: 8px 10px; font-size: 13px; line-height: 1.5; z-index: 3;
   }
   #aim b.ok { color: #8FE3C9; }
+  .phCard .lookThis { margin: 8px 0 2px; padding: 8px 12px; font-size: 14px; }
   #aim .aimEx { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.35); font-size: 12px; line-height: 1.45; }
   /* 11/27：枠の中に古写真をうすく重ねる（型の代わり）。向きと傾きが合ったら枠が緑になる */
   #ovl { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); opacity: .3; pointer-events: none; }
@@ -387,6 +388,7 @@
   <p id="placeArea" class="note"></p>
   <h2 class="scrTitle" id="placeName"></h2>
   <p id="placeTags" class="item"></p>
+  <button id="placeLook" type="button" data-t="camBtn"></button>
   <button class="briBtn" type="button"></button>
   <div id="placePhotos"></div>
   <div id="placeAbout"></div>
@@ -7005,6 +7007,7 @@
     guideTag:    ["現地の案内", "On site"],
     shotDist:    ["この写真は、{n}から約{m}の場所で撮られました", "This photo was taken about {m} from {n}."],
     lineHint:    ["白い線より小さく見えたら近づく・大きく見えたら下がる", "Smaller than the white line? Step closer. Bigger? Step back."],
+    lookThis:    ["この写真で覗く（カメラ）", "Look with this photo (camera)"],
     ovl0:        ["重ねる：なし", "Overlay: off"],
     ovl1:        ["重ねる：うすく", "Overlay: light"],
     ovl2:        ["重ねる：濃く", "Overlay: strong"],
@@ -7579,6 +7582,10 @@
       if (ph.page) { const a = document.createElement("a"); a.href = ph.page; a.target = "_blank"; a.rel = "noopener"; a.textContent = t("seeSource"); cr.append(a); }
       c.append(im, cap, cr);
       if (ph.gone) c.append(goneBox(ph.gone));
+      // この写真でそのままカメラを開く（BOSS 11/27「1枚目の写真の上に覗くボタンを入れたほうが良くない？」。写真ごとにも置く）
+      const lk = document.createElement("button"); lk.type = "button"; lk.className = "secondary lookThis"; lk.textContent = t("lookThis");
+      lk.addEventListener("click", () => lookNow(s, i));
+      c.append(lk);
       box.append(c);
     });
     $("placeAbout").innerHTML = "";   // 歴史・関連キーワード：文がそろったらここに出す
@@ -7586,6 +7593,9 @@
     showScr("place");
   }
   $("placeGo").addEventListener("click", () => { if (placeSpot) chooseSpot(placeSpot); });
+  // 場所の画面から、そのままカメラ（②覗く）を開く。閉じると ①②③ の画面に戻る
+  function lookNow(s, i) { chooseSpot(s); if (typeof i === "number" && i > 0) applySpot(s, i); $("camStart").click(); }
+  $("placeLook").addEventListener("click", () => { if (placeSpot) lookNow(placeSpot, 0); });
   const rank = (s) => (s.ready ? 2 : 0) + (s.weak ? 0 : 1);   // 撮影地点あり＞使える写真あり＞弱い写真だけ
   function renderList() {
     const all = SPOTS.concat(SOON);

@@ -233,6 +233,8 @@
   #view img.small { object-fit: contain; height: auto; }
   #view video.small { object-fit: cover; height: 34vh; }
   #view .small { touch-action: none; }
+  /* 保存される範囲（古写真と同じ形）。枠の外は暗くする */
+  #frameBox { position: absolute; display: none; box-sizing: border-box; border: 2px solid rgba(255,255,255,.95); box-shadow: 0 0 0 200vmax rgba(0,0,0,.5); pointer-events: none; z-index: 1; }
   /* 文字や案内をまとめた層。スマホを横に持ったら、この層だけ90°回して横向きで読めるようにする */
   #hud { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
   #hud > * { pointer-events: auto; }
@@ -443,6 +445,7 @@
 <div id="view" class="hidden">
   <video id="cam" playsinline muted autoplay></video>
   <img id="pip" alt="" crossorigin="anonymous">
+  <div id="frameBox"></div>
   <div id="rsz" aria-label="resize">⤡</div>
   <button id="close" aria-label="close">×</button>
   <div id="hud">
@@ -7058,7 +7061,7 @@
     s3:          ["残す", "Keep"],
     s3Lead:      ["昔と今を、1枚に", "Then and now, in one picture"],
     s3Sub:       ["覗く画面の白い丸を押すと、昔と今を並べた1枚が残せます", "Tap the white button in the camera to save it"],
-    viewTip:     ["小さい方は指で動かせます。右下の丸で大きさを変えられます。押すと昔と今が入れ替わります", "Drag the small picture to move it, use the corner dot to resize, tap to swap"],
+    viewTip:     ["明るい枠の中が残ります。小さい写真は動かせます。押すと入れ替わります", "The bright frame is your photo. Tap the small picture to swap."],
     aimHead:     ["向き：", "Direction: "],
     aimTilt:     ["傾き：", "Tilt: "],
     ok:          ["ぴったり", "Good"],
@@ -7163,6 +7166,7 @@
     renderList();
     renderWalk();
     if (watchId !== null) showWake();
+    if (typeof applyBri === "function") applyBri();   // 明るさボタンの文字も言語に合わせる
   }
   $("langBtn").addEventListener("click", () => {
     lang = lang === "ja" ? "en" : "ja";
@@ -7172,6 +7176,10 @@
 
   // ===== スポットの情報を画面に入れる =====
   // 案内の目的地：撮影地点が分かっていればそこ、まだなら写っている対象の位置
+  // 利用条件の表示：英語の画面では英語で（元のデータは変えない）
+  const LIC_EN = [[/保護期間満了|PDM|パブリックドメイン|Public domain|Domaine public/i, "Public domain"], [/CC0/, "CC0 (public domain)"], [/CC BY 4\.0/, "CC BY 4.0"], [/CC BY/, "CC BY"], [/既知の著作権制限なし|No known copyright/i, "No known copyright restrictions"]];
+  const licEn = (p) => { const v = String((p && p.license) || ""); if (!/[^\x00-\x7F]/.test(v)) return v; for (const [re, en] of LIC_EN) if (re.test(v)) return en; return v; };
+  const lic = (p) => (lang === "en" ? licEn(p) : ((p && p.license) || ""));
   const dest = (s) => s.standAt || s.target;
   let photoIdx = 0;
   const photosOf = (s) => s.photos || (s.photo ? [s.photo] : []);
@@ -7202,12 +7210,12 @@
     const c = $("credit");
     c.innerHTML = "";
     c.append(pick(p.title, p.titleEn) + " / " + pick(p.year, p.yearEn) + (p.by ? " / " + pick(p.by, p.byEn) : ""), document.createElement("br"),
-             t("creditHolder") + ": " + pick(p.holder, p.holderEn) + (p.id ? " (" + p.id + ")" : "") + " · " + p.license, document.createElement("br"));
+             t("creditHolder") + ": " + pick(p.holder, p.holderEn) + (p.id ? " (" + p.id + ")" : "") + " · " + lic(p), document.createElement("br"));
     if (p.credit) { c.append(p.credit, document.createElement("br")); }
     const a = document.createElement("a");
     a.href = p.page; a.target = "_blank"; a.rel = "noopener"; a.textContent = t("seeSource");
     c.append(a);
-    $("viewCreditText").textContent = t("oldPhotoCap") + ": " + pick(p.title, p.titleEn) + " (" + pick(p.year, p.yearEn) + ") " + pick(p.holder, p.holderEn) + " · " + p.license;
+    $("viewCreditText").textContent = t("oldPhotoCap") + ": " + pick(p.title, p.titleEn) + " (" + pick(p.year, p.yearEn) + ") " + pick(p.holder, p.holderEn) + " · " + lic(p);
     miniFitted = false;
     if (here) render();
     renderAim();
@@ -7244,7 +7252,7 @@
       const im = document.createElement("img"); im.src = ph.src; im.alt = pick(ph.title, ph.titleEn); im.loading = "lazy";
       const cap = document.createElement("p"); cap.className = "cap";
       cap.append(pick(ph.title, ph.titleEn) + " / " + pick(ph.year, ph.yearEn) + (ph.by ? " / " + pick(ph.by, ph.byEn) : ""), document.createElement("br"),
-                 t("creditHolder") + ": " + pick(ph.holder, ph.holderEn) + (ph.id ? " (" + ph.id + ")" : "") + " · " + ph.license + " ");
+                 t("creditHolder") + ": " + pick(ph.holder, ph.holderEn) + (ph.id ? " (" + ph.id + ")" : "") + " · " + lic(ph) + " ");
       if (ph.page) { const a = document.createElement("a"); a.href = ph.page; a.target = "_blank"; a.rel = "noopener"; a.textContent = t("seeSource"); cap.append(a); }
       const b = document.createElement("button"); b.type = "button"; b.textContent = t("galUse");
       b.addEventListener("click", () => { closeGallery(); chooseSpot(s); applySpot(s, i); });
@@ -7437,7 +7445,7 @@
         const img = document.createElement("img"); img.src = ph.thumb || ph.src; img.alt = ""; img.loading = "lazy"; box.append(img);
         const cr = document.createElement("p");
         cr.style.fontSize = "11px"; cr.style.margin = "0 0 6px";
-        cr.textContent = pick(ph.year, ph.yearEn) + " · " + pick(ph.holder, ph.holderEn) + " · " + ph.license;
+        cr.textContent = pick(ph.year, ph.yearEn) + " · " + pick(ph.holder, ph.holderEn) + " · " + lic(ph);
         box.append(cr);
         if (ph.gone) { const gp = goneBox(ph.gone); gp.classList.add("gone"); box.append(gp); }
       });
@@ -7539,7 +7547,7 @@
       im.addEventListener("click", () => openGallery(s, i));
       const cap = document.createElement("p"); cap.textContent = pick(ph.title, ph.titleEn) + "　" + pick(ph.year, ph.yearEn);
       const cr = document.createElement("p"); cr.className = "cr";
-      cr.append(pick(ph.holder, ph.holderEn) + " · " + ph.license + " ");
+      cr.append(pick(ph.holder, ph.holderEn) + " · " + lic(ph) + " ");
       if (ph.page) { const a = document.createElement("a"); a.href = ph.page; a.target = "_blank"; a.rel = "noopener"; a.textContent = t("seeSource"); cr.append(a); }
       c.append(im, cap, cr);
       if (ph.gone) c.append(goneBox(ph.gone));
@@ -7584,7 +7592,7 @@
       tx.append(b, sp);
       if (s.photo) {   // 写真の出典（出典表示が必要な写真があるため一覧にも出す）
         const cr = document.createElement("span"); cr.className = "cr";
-        cr.textContent = pick(s.photo.year, s.photo.yearEn) + " · " + pick(s.photo.holder, s.photo.holderEn) + " · " + s.photo.license + (s.photos && s.photos.length > 1 ? " · " + t("photoCount", { n: s.photos.length }) : "");
+        cr.textContent = pick(s.photo.year, s.photo.yearEn) + " · " + pick(s.photo.holder, s.photo.holderEn) + " · " + lic(s.photo) + (s.photos && s.photos.length > 1 ? " · " + t("photoCount", { n: s.photos.length }) : "");
         tx.append(cr);
       }
       it.append(th, tx);
@@ -7838,11 +7846,24 @@
     drawFrame();
   }
   // 保存する「今」の写真＝画面に見えている範囲そのまま。横持ちなら横長（world＝起こした後の横÷縦）
+  // 11/27：保存する「今」の写真を、古写真と同じ形（縦横比）にそろえる。縦に持ったまま横長の古写真を撮っても、同じ形で並ぶ
   function frameRect() {
     const W = window.innerWidth, H = window.innerHeight;
-    return { x: 0, y: 0, w: W, h: H, world: holdRot ? H / W : W / H };
+    const old = $("pip");
+    const ratio = (old.naturalWidth && old.naturalHeight) ? old.naturalWidth / old.naturalHeight : null;   // 古写真の横÷縦
+    const uw = holdRot ? H : W, uh = holdRot ? W : H;   // スマホを起こした向きで見た画面の横・縦
+    let cw = uw, ch = uh;
+    if (ratio) { if (uw / uh > ratio) cw = uh * ratio; else ch = uw / ratio; }
+    const sw = holdRot ? ch : cw, sh = holdRot ? cw : ch;   // 画面の上での横・縦
+    return { x: (W - sw) / 2, y: (H - sh) / 2, w: sw, h: sh, world: cw / ch };
   }
-  function drawFrame() {}
+  // 写る範囲を明るい枠で見せる（枠の外は暗く）。古写真を大きく出している時は出さない
+  function drawFrame() {
+    const b = $("frameBox"); if (!b) return;
+    const fr = frameRect();
+    b.style.display = $("cam").className === "big" ? "block" : "none";
+    Object.assign(b.style, { left: fr.x + "px", top: fr.y + "px", width: fr.w + "px", height: fr.h + "px" });
+  }
 
 
   // ===== 向き（コンパス）と傾き =====
@@ -7946,6 +7967,7 @@
       $("view").classList.remove("hidden");
       document.documentElement.style.overflow = "hidden"; document.body.style.overflow = "hidden";
       await $("cam").play();
+      drawFrame();
     } catch (e) {
       camStream = null;
       msg.textContent = e.name === "NotAllowedError" ? t("errCam") : t("errCamOther") + "（" + e.name + "）";
@@ -8056,7 +8078,7 @@
   const rEnd = () => { r0 = null; };
   $("rsz").addEventListener("pointerup", rEnd);
   $("rsz").addEventListener("pointercancel", rEnd);
-  $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); });
+  $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); drawFrame(); });
   window.addEventListener("resize", () => { if (!$("view").classList.contains("hidden")) {
     placeSmall();
     if (!holdRot) frameMode = window.innerWidth > window.innerHeight ? "yoko" : "tate";   // 画面ごと回った時は枠も合わせる
@@ -8118,7 +8140,7 @@
     if (p.gone) wrap(t("goneSave") + pick(p.gone.ja, p.gone.en));
     const goneLines = lines.length;
     wrap("昔の写真：" + (p.credit || (p.title + " " + p.year + (p.by ? "・" + p.by : "") + "・" + p.holder + (p.id ? "（" + p.id + "）" : "")) ) + "・" + p.license);
-    wrap("Old photo: " + (p.titleEn || p.title) + ", " + (p.yearEn || p.year) + ", " + (p.holderEn || p.holder) + " (" + p.license + ")");
+    wrap("Old photo: " + (p.titleEn || p.title) + ", " + (p.yearEn || p.year) + ", " + (p.holderEn || p.holder) + " (" + licEn(p) + ")");
     const need = top + H + 30 + lines.length * 36 + 20;
     if (need > c.height) {   // 出典が長い時は下の余白を広げて描き直す
       const img = x.getImageData(0, 0, c.width, top + H);

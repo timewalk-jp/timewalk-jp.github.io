@@ -6992,6 +6992,7 @@
     ovl0:        ["重ねる：なし", "Overlay: off"],
     ovl1:        ["重ねる：うすく", "Overlay: light"],
     ovl2:        ["重ねる：濃く", "Overlay: strong"],
+    ovl3:        ["重ねる：輪郭", "Overlay: outline"],
     bri0:        ["明るさ：元のまま", "Brightness: original"],
     bri1:        ["明るさ：明るく", "Brightness: brighter"],
     bri2:        ["明るさ：もっと明るく", "Brightness: brightest"],
@@ -7879,8 +7880,52 @@
   }
   // 重ねる濃さ：なし→うすく→濃く（スマホに覚える）。保存する1枚には重ねない
   const OVL_OP = [0, 0.3, 0.55];
-  function ovlLevel() { if (typeof window._ovl === "number") return window._ovl; try { const v = localStorage.getItem("tw-ovl"); return v === null ? 1 : (Number(v) || 0); } catch (_) { return 1; } }
-  function applyOvl() { const n = ovlLevel(); $("ovl").style.opacity = OVL_OP[n]; $("ovlBtn").textContent = t("ovl" + n); }
+  function ovlLevel() { if (typeof window._ovl === "number") return window._ovl; try { const v = localStorage.getItem("tw-ovl"); return v === null ? 3 : (Number(v) || 0); } catch (_) { return 3; } }   // 初めての人は「輪郭」から
+  // 輪郭：古写真から線（明るさの変わり目）だけを取り出して重ねる。BOSS 11/27「大仏の外側を模って現在の写真と重ねる。ピタッとハマれば当時と同じ構図」
+  // 古写真そのものは変えない（表示用に線の絵を別に作るだけ）
+  function makeOutline(img) {
+    const W = 420, H = Math.max(2, Math.round(W * img.naturalHeight / img.naturalWidth));
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H);
+    let d; try { d = x.getImageData(0, 0, W, H); } catch (e) { return null; }
+    const N = W * H; let g = new Float32Array(N);
+    for (let i = 0; i < N; i++) g[i] = 0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2];
+    for (let pass = 0; pass < 3; pass++) {   // ぼかして細かい粒を消す
+      const b = new Float32Array(N);
+      for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) {
+        const i = y * W + xx;
+        b[i] = (g[i - W - 1] + g[i - W] + g[i - W + 1] + g[i - 1] + g[i] + g[i + 1] + g[i + W - 1] + g[i + W] + g[i + W + 1]) / 9;
+      }
+      g = b;
+    }
+    const m = new Float32Array(N);
+    for (let y = 2; y < H - 2; y++) for (let xx = 2; xx < W - 2; xx++) {
+      const i = y * W + xx;
+      const gx = g[i - W + 1] + 2 * g[i + 1] + g[i + W + 1] - g[i - W - 1] - 2 * g[i - 1] - g[i + W - 1];
+      const gy = g[i + W - 1] + 2 * g[i + W] + g[i + W + 1] - g[i - W - 1] - 2 * g[i - W] - g[i - W + 1];
+      m[i] = Math.hypot(gx, gy);
+    }
+    const sorted = Float32Array.from(m).sort();
+    const thr = Math.max(18, sorted[Math.floor(N * 0.9)]);   // 強い線の上位1割だけ残す
+    const out = x.createImageData(W, H);
+    const put = (i) => { out.data[i * 4] = 255; out.data[i * 4 + 1] = 230; out.data[i * 4 + 2] = 60; out.data[i * 4 + 3] = 255; };
+    for (let y = 2; y < H - 2; y++) for (let xx = 2; xx < W - 2; xx++) { const i = y * W + xx; if (m[i] > thr) { put(i); put(i + 1); put(i + W); } }
+    x.clearRect(0, 0, W, H); x.putImageData(out, 0, 0);
+    return c.toDataURL("image/png");
+  }
+  function applyOvl() {
+    const n = ovlLevel(), o = $("ovl"), p = $("pip");
+    $("ovlBtn").textContent = t("ovl" + n);
+    if (n === 3) {
+      if (p.naturalWidth) {
+        if (window._olFor !== p.src) { window._olUrl = makeOutline(p); window._olFor = p.src; }
+        if (window._olUrl) { if (o.src !== window._olUrl) o.src = window._olUrl; o.style.opacity = 1; return; }
+      }
+      o.style.opacity = 0; return;
+    }
+    if (p.src && o.src !== p.src) o.src = p.src;
+    o.style.opacity = OVL_OP[n];
+  }
 
 
   // ===== 向き（コンパス）と傾き =====
@@ -8098,8 +8143,8 @@
   const rEnd = () => { r0 = null; };
   $("rsz").addEventListener("pointerup", rEnd);
   $("rsz").addEventListener("pointercancel", rEnd);
-  $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); if ($("ovl").src !== $("pip").src) $("ovl").src = $("pip").src; drawFrame(); });
-  $("ovlBtn").addEventListener("click", () => { window._ovl = (ovlLevel() + 1) % 3; try { localStorage.setItem("tw-ovl", window._ovl); } catch (_) {} applyOvl(); });
+  $("pip").addEventListener("load", () => { if (!$("view").classList.contains("hidden")) placeSmall(); applyOvl(); drawFrame(); });
+  $("ovlBtn").addEventListener("click", () => { window._ovl = (ovlLevel() + 1) % 4; try { localStorage.setItem("tw-ovl", window._ovl); } catch (_) {} applyOvl(); });
   window.addEventListener("resize", () => { if (!$("view").classList.contains("hidden")) {
     placeSmall();
     if (!holdRot) frameMode = window.innerWidth > window.innerHeight ? "yoko" : "tate";   // 画面ごと回った時は枠も合わせる

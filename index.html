@@ -7850,9 +7850,14 @@
       box.appendChild(d);
     });
   }
-  function openVoiceForm() { window.open(VOICE_FORM, "_blank", "noopener"); }
-  $("voiceBtn").addEventListener("click", openVoiceForm);
-  $("voiceBtn2").addEventListener("click", openVoiceForm);
+  // 場所の欄は、アプリで見ていた場所の名前を最初から入れて開く（利用者はフォームで直せる）
+  function openVoiceForm(s) {
+    let u = VOICE_FORM;
+    try { if (s && s.name) u += "?usp=pp_url&entry.1946258=" + encodeURIComponent(pick(s.name, s.nameEn)); } catch (e) {}
+    window.open(u, "_blank", "noopener");
+  }
+  $("voiceBtn").addEventListener("click", () => openVoiceForm(placeSpot));
+  $("voiceBtn2").addEventListener("click", () => openVoiceForm(spot));
   renderVoices();
   $("logReset").addEventListener("click", () => {
     if (!window.confirm(t("logResetAsk"))) return;

@@ -88,6 +88,13 @@
     color: #fff;
     margin-bottom: 10px;
   }
+  #voices { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(0,0,0,.12); }
+  .voicesTitle { font-size: 17px; margin: 0 0 8px; }
+  .voice { background: #fff; border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
+  .voice img { width: 100%; border-radius: 8px; margin-bottom: 6px; display: block; }
+  .voice .who { color: #666; font-size: 12px; margin-top: 2px; }
+  .voice .stars { color: #C8963E; letter-spacing: 2px; }
+  #voiceBtn { width: 100%; margin: 4px 0 0; }
   button.secondary { background: #fff; color: var(--brown); border: 2px solid var(--brown); font-size: 15px; padding: 12px; }
   .msg { font-size: 14px; color: var(--warn); margin: 0 0 10px; }
   .hidden { display: none !important; }
@@ -369,6 +376,13 @@
     <button id="logBtn" type="button" data-t="logBtn"></button>
   </div>
   <p id="walkNow" class="hidden"></p>
+  <!-- ご利用者の声：感想フォームで届いたものを、確認してから載せる -->
+  <div id="voices">
+    <h2 class="voicesTitle" data-t="voicesTitle"></h2>
+    <div id="voiceList"></div>
+    <button id="voiceBtn" class="secondary" type="button" data-t="voiceBtn"></button>
+    <p class="note" data-t="voiceNote"></p>
+  </div>
   </section>
 
   <!-- 画面4：散歩の記録（スマホの中だけに保存） -->
@@ -509,6 +523,7 @@
   <button id="saveBtn" data-t="saveBtn"></button>
   <button id="retake" class="secondary" data-t="retakeBtn"></button>
   <p id="saveHint" class="hidden" data-t="saveHint"></p>
+  <button id="voiceBtn2" class="secondary" type="button" data-t="voiceBtn"></button>
   <p id="stampMsg" class="hidden"></p>
 </div>
 
@@ -7074,6 +7089,10 @@
     logBtn:      ["記録", "Log"],
     logTitle:    ["散歩の記録", "Walk log"],
     logReset:    ["記録をリセットする", "Reset my log"],
+    voicesTitle: ["ご利用者の声", "Voices from visitors"],
+    voiceBtn:    ["感想・ベストショットを送る", "Send a review / your best shot"],
+    voiceNote:   ["フォームが開きます。写真は任意で、送るにはGoogleアカウントでのログインが必要です。届いた感想と写真は、確認のうえここに載せます。", "Opens a form. A photo is optional; sending needs a Google sign-in. Reviews and photos appear here after we check them."],
+    voiceEmpty:  ["まだ投稿はありません。最初の感想をお待ちしています。", "No posts yet. Be the first to leave a review."],
     logResetAsk: ["散歩の記録とスタンプを、このスマホからすべて消します。元には戻せません。よろしいですか？", "This deletes all walks and stamps from this phone. It cannot be undone. Continue?"],
     logResetDone:["記録をリセットしました", "Your log has been reset"],
     walkNowLine: ["散歩中　{min}分・{km}・約 {st} 歩・スタンプ {c}", "Walking {min} min · {km} · ~{st} steps · {c} stamps"],
@@ -7228,6 +7247,7 @@
     document.documentElement.lang = lang;
     document.title = lang === "ja" ? "TimeWalk 試作" : "TimeWalk";
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+    try { renderVoices(); } catch (e) {}
     $("langBtn").textContent = lang === "ja" ? "English" : "日本語";
     if (watchId !== null) $("start").textContent = t("guiding");
     applySpot(spot);
@@ -7814,6 +7834,26 @@
     return Math.max(w.m || 0, line);
   }
   // 記録のリセット：散歩の記録・散歩中の記録・スタンプを、このスマホから消す（BOSS 11/28「記録画面についてリセットする機能とかいらない？？」）
+  // ご利用者の声：載せてよいと確認したものだけ、ここに手で足す
+  //   { place:["場所","Place"], stars:5, text:["ひとこと","Comment"], name:"ニックネーム", img:"voices/xxx.jpg" }
+  const VOICES = [];
+  const VOICE_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSf56OpZdBlDbjj8dX2nzPO7odeb9J1ZrGMkgEZVDVP7_zUv5w/viewform";
+  function renderVoices() {
+    const box = $("voiceList"); box.textContent = "";
+    if (!VOICES.length) { const p = document.createElement("p"); p.className = "note"; p.textContent = t("voiceEmpty"); box.appendChild(p); return; }
+    VOICES.forEach((v) => {
+      const d = document.createElement("div"); d.className = "voice";
+      if (v.img) { const im = document.createElement("img"); im.src = v.img; im.alt = ""; im.loading = "lazy"; d.appendChild(im); }
+      if (v.stars) { const st = document.createElement("div"); st.className = "stars"; st.textContent = "★".repeat(v.stars) + "☆".repeat(5 - v.stars); d.appendChild(st); }
+      if (v.text) { const tx = document.createElement("div"); tx.textContent = pick(v.text[0], v.text[1]); d.appendChild(tx); }
+      const w = document.createElement("div"); w.className = "who"; w.textContent = [v.place ? pick(v.place[0], v.place[1]) : "", v.name || ""].filter(Boolean).join(" ・ "); d.appendChild(w);
+      box.appendChild(d);
+    });
+  }
+  function openVoiceForm() { window.open(VOICE_FORM, "_blank", "noopener"); }
+  $("voiceBtn").addEventListener("click", openVoiceForm);
+  $("voiceBtn2").addEventListener("click", openVoiceForm);
+  renderVoices();
   $("logReset").addEventListener("click", () => {
     if (!window.confirm(t("logResetAsk"))) return;
     walkNow = null; walks = []; stamps = {};

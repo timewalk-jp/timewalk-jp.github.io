@@ -58,6 +58,13 @@
     background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.5); border-radius: 18px;
     white-space: nowrap;
   }
+  /* 全画面の画面（カメラ・写真一覧・拡大・撮ったあと）にも言語ボタンを置く（BOSS 11/30「全てのページでEnglishに変更できるように」） */
+  .langBtn2 { position: absolute; width: auto; margin: 0; padding: 6px 12px; font-size: 13px; font-weight: 700; border-radius: 18px;
+    background: rgba(0,0,0,.55); color: #fff; border: 1.5px solid #fff; white-space: nowrap; z-index: 5; }
+  #view .langBtn2 { left: 12px; top: calc(64px + env(safe-area-inset-top)); }
+  #zoom .langBtn2 { left: 12px; top: calc(16px + env(safe-area-inset-top)); }
+  #galTop .langBtn2 { position: static; flex: none; background: rgba(255,255,255,.15); border-width: 1px; }
+  #shot .langBtn2 { position: static; display: block; margin: 0 0 8px auto; background: var(--indigo); border-color: var(--indigo); }
   main { padding: 16px; max-width: 480px; margin: 0 auto; }
   .card {
     background: var(--card);
@@ -493,6 +500,7 @@
   <button id="close" aria-label="close">×</button>
   <div id="hud">
     <p id="tip" data-t="viewTip"></p>
+    <button class="langBtn2" type="button">English</button>
     <div id="aim"></div>
     <button class="briBtn" type="button"></button>
     <button id="ovlBtn" type="button"></button>
@@ -505,7 +513,7 @@
 
 <!-- 写真を見る（その場所の古写真を全部） -->
 <div id="gallery" class="hidden">
-  <div id="galTop"><b id="galName"></b><span id="galCount"></span><button id="galClose" type="button" aria-label="close">×</button></div>
+  <div id="galTop"><b id="galName"></b><span id="galCount"></span><button class="langBtn2" type="button">English</button><button id="galClose" type="button" aria-label="close">×</button></div>
   <div id="galTrack"></div>
 </div>
 
@@ -513,11 +521,13 @@
 <div id="zoom" class="hidden">
   <img id="zoomImg" alt="">
   <button id="zoomClose" type="button" aria-label="close">×</button>
+  <button class="langBtn2" type="button">English</button>
   <div id="zoomBar"><button id="zoomOut" type="button" aria-label="zoom out">−</button><span id="zoomPct"></span><button id="zoomIn" type="button" aria-label="zoom in">＋</button><button class="briBtn" type="button"></button></div>
 </div>
 
 <!-- ③ 残す：撮った1枚の確認と保存 -->
 <div id="shot" class="hidden">
+  <button class="langBtn2" type="button">English</button>
   <p class="shotTitle" data-t="shotTitle"></p>
   <img id="shotImg" alt="">
   <button id="saveBtn" data-t="saveBtn"></button>
@@ -7249,6 +7259,7 @@
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
     try { renderVoices(); } catch (e) {}
     $("langBtn").textContent = lang === "ja" ? "English" : "日本語";
+    document.querySelectorAll(".langBtn2").forEach((b) => { b.textContent = $("langBtn").textContent; });
     if (watchId !== null) $("start").textContent = t("guiding");
     applySpot(spot);
     if (here) render(); else $("dirText").textContent = t("pressStart");
@@ -7258,12 +7269,18 @@
     if (watchId !== null) showWake();
     if (typeof applyBri === "function") applyBri();   // 明るさボタンの文字も言語に合わせる
     applyOvl();
+    // 開いている画面の文字も、その場で入れ替える（カメラの案内・写真一覧・場所の画面）
+    try { renderAim(); } catch (e) {}
+    try { if (galSpot) { const tr = $("galTrack"); openGallery(galSpot, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth))); } } catch (e) {}
+    try { if (placeSpot && !$("scrPlace").classList.contains("hidden")) openPlace(placeSpot, true); } catch (e) {}
   }
-  $("langBtn").addEventListener("click", () => {
+  function toggleLang() {
     lang = lang === "ja" ? "en" : "ja";
     try { localStorage.setItem("tw-lang", lang); } catch (e) {}
     applyLang();
-  });
+  }
+  $("langBtn").addEventListener("click", toggleLang);
+  document.querySelectorAll(".langBtn2").forEach((b) => b.addEventListener("click", toggleLang));
 
   // ===== スポットの情報を画面に入れる =====
   // 案内の目的地：撮影地点が分かっていればそこ、まだなら写っている対象の位置
@@ -7622,7 +7639,7 @@
   }
   // ===== 場所の説明（どこへ行こう？で場所を押した時）=====
   let placeSpot = null;
-  function openPlace(s) {
+  function openPlace(s, stay) {
     placeSpot = s;
     $("placeArea").textContent = areaName(AREA[s.id]);
     $("placeName").textContent = pick(s.name, s.nameEn);
@@ -7651,7 +7668,7 @@
     });
     $("placeAbout").innerHTML = "";   // 歴史・関連キーワード：文がそろったらここに出す
     if (s.guideNote) { const g = document.createElement("p"); g.className = "goneNote"; const b = document.createElement("b"); b.textContent = t("guideTag"); b.style.background = "var(--navy)"; g.append(b, pick(s.guideNote, s.guideNoteEn)); $("placeAbout").append(g); }
-    showScr("place");
+    if (!stay) showScr("place");
   }
   $("placeGo").addEventListener("click", () => { if (placeSpot) chooseSpot(placeSpot); });
   // 場所の画面から、そのままカメラ（②覗く）を開く。閉じると ①②③ の画面に戻る
